@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>코리아트레이드데스크</title>
+<meta name="theme-color" content="#141820">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600&family=IBM+Plex+Mono:wght@500&display=swap">
+<style>
+/* 레이아웃: 한 열 카드 스택, 폰 우선. 맨 위 큰 신호, 아래 수치·차트·기록 */
+:root {
+  --bg: #f3f4f6; --panel: #ffffff; --fg: #141820; --muted: #5b6474; --line: #dde1e8;
+  --on: #128a4a; --off: #c63b2d; --price: #2f5fd0; --ref: #8a93a3;
+  --sans: "IBM Plex Sans KR", system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #0e1117; --panel: #161b24; --fg: #e8ebf0; --muted: #98a1b2; --line: #262d3a;
+          --on: #3ccf7c; --off: #ff6b5a; --price: #7aa2ff; --ref: #6b7485; color-scheme: dark; }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--fg); font-family: var(--sans); font-size: 15px; line-height: 1.55;
+       padding: env(safe-area-inset-top, 0px) max(16px, env(safe-area-inset-right, 0px)) calc(24px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); }
+main { max-width: 720px; margin: 0 auto; display: grid; gap: 14px; padding-top: 18px; }
+header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+h1 { font-size: 18px; font-weight: 600; margin: 0; letter-spacing: -0.01em; }
+.updated { font-size: 12px; color: var(--muted); }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 18px; min-width: 0; }
+.eyebrow { font-size: 12px; color: var(--muted); letter-spacing: 0.04em; }
+.state { font-size: 52px; font-weight: 600; line-height: 1.1; margin: 6px 0 10px; letter-spacing: -0.02em; }
+.state.on { color: var(--on); } .state.off { color: var(--off); }
+.todo { margin: 0 0 10px; }
+.todo b { font-weight: 600; }
+.flip { margin: 0; font-size: 13px; color: var(--muted); }
+.flip b { color: var(--fg); font-family: var(--mono); font-weight: 500; }
+dl { display: grid; grid-template-columns: 1fr auto; gap: 10px 16px; margin: 0; }
+dt { color: var(--muted); font-size: 14px; }
+dd { margin: 0; text-align: right; font-family: var(--mono); font-variant-numeric: tabular-nums; }
+h2 { font-size: 15px; font-weight: 600; margin: 0 0 4px; }
+.sub { margin: 0 0 10px; font-size: 13px; color: var(--muted); }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend i { width: 14px; height: 2px; display: inline-block; }
+#chart { position: relative; }
+#chart svg { display: block; width: 100%; height: auto; }
+#chart text { fill: var(--muted); font-size: 11px; font-family: var(--mono); }
+.tip { position: absolute; top: 4px; pointer-events: none; background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
+       padding: 6px 9px; font-size: 12px; font-family: var(--mono); white-space: nowrap; box-shadow: 0 4px 14px rgb(0 0 0 / 0.12); }
+.tablewrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th, td { padding: 9px 6px; border-bottom: 1px solid var(--line); text-align: right; font-variant-numeric: tabular-nums; }
+th:first-child, td:first-child { text-align: left; }
+th { font-size: 12px; font-weight: 500; color: var(--muted); }
+td { font-family: var(--mono); }
+td.on { color: var(--on); font-family: var(--sans); font-weight: 600; } td.off { color: var(--off); font-family: var(--sans); font-weight: 600; }
+details { font-size: 14px; color: var(--muted); }
+summary { cursor: pointer; color: var(--fg); font-weight: 500; }
+details ul { padding-left: 1.1em; margin: 10px 0 0; display: grid; gap: 6px; }
+.err { color: var(--off); }
+:focus-visible { outline: 2px solid var(--price); outline-offset: 2px; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>코리아트레이드데스크</h1>
+    <span class="updated" id="updated">불러오는 중…</span>
+  </header>
+
+  <section class="card" aria-live="polite">
+    <div class="eyebrow"><span id="date">—</span> 장 마감 · 나스닥100 1년 고점 −15% 규칙</div>
+    <div class="state" id="state">—</div>
+    <p class="todo" id="todo-on" hidden><b>보유 구간이에요.</b> 이번 달 적립금으로 TQQQ를 사요. 현금으로 모아 둔 돈이 있으면 다음 거래일에 전부 TQQQ로 바꿔요.</p>
+    <p class="todo" id="todo-off" hidden><b>현금 구간이에요.</b> TQQQ를 들고 있다면 다음 거래일에 전부 팔아요. 적립금은 단기채나 파킹통장에 두고, 보유 신호가 다시 켜지면 한꺼번에 사요.</p>
+    <p class="flip" id="flip"></p>
+  </section>
+
+  <section class="card">
+    <dl>
+      <dt>지수 종가</dt><dd id="close">—</dd>
+      <dt>1년 최고가</dt><dd id="high">—</dd>
+      <dt>최고가 날짜</dt><dd id="highDate">—</dd>
+      <dt>보유 하한선 (최고가의 85%)</dt><dd id="floor">—</dd>
+      <dt>최고가 대비</dt><dd id="gap">—</dd>
+      <dt>지금 신호 시작일</dt><dd id="since">—</dd>
+    </dl>
+  </section>
+
+  <section class="card">
+    <h2>최근 1년 지수와 하한선</h2>
+    <p class="sub">붉게 칠한 날이 현금 신호였던 날이에요. 차트를 누르면 그날 값이 보여요.</p>
+    <div class="legend">
+      <span><i style="background:var(--price)"></i>나스닥100 종가</span>
+      <span><i style="background:var(--ref)"></i>1년 최고가</span>
+      <span><i style="background:var(--off)"></i>보유 하한선</span>
+    </div>
+    <div id="chart"></div>
+  </section>
+
+  <section class="card">
+    <h2>신호 변경 기록</h2>
+    <p class="sub">신호가 바뀐 날이에요. 매매는 다음 거래일에 해요.</p>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>날짜</th><th>바뀐 신호</th><th>종가</th><th>고점 대비</th></tr></thead>
+        <tbody id="changes"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <details class="card">
+    <summary>규칙과 주의할 점</summary>
+    <ul>
+      <li>매일 장 마감 후 나스닥100 지수 종가를 최근 252거래일 최고가와 비교해요. 최고가의 85% 이상이면 보유, 미만이면 현금이에요.</li>
+      <li>데이터는 매일 한국 시간 아침 7시 30분과 9시 30분에 자동으로 갱신되고, 신호가 바뀐 날엔 ntfy 알림이 가요.</li>
+      <li>1990년부터 TQQQ 월 적립에 이 규칙을 단 백테스트에서 10년 적립 중 원금보다 적게 끝난 비율은 1%, 규칙 없이 보유하면 31%였어요.</li>
+      <li>하한선 근처에서는 며칠 사이 신호가 여러 번 바뀔 수 있어요. 일반 계좌는 팔 때마다 연 250만원 넘는 수익에 22% 양도세가 붙어요.</li>
+      <li>과거 백테스트를 바탕으로 만든 기록이고 매매를 권하는 자료가 아니에요. 데이터 출처는 야후 파이낸스 ^NDX예요.</li>
+    </ul>
+  </details>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const fmt = new Intl.NumberFormat('ko-KR');
+const pct = (v) => (v > 0 ? '+' : '') + v.toFixed(1) + '%';
+
+function render(d) {
+  const on = d.state === '보유';
+  $('date').textContent = d.date;
+  $('state').textContent = d.state;
+  $('state').className = 'state ' + (on ? 'on' : 'off');
+  $('todo-on').hidden = !on; $('todo-off').hidden = on;
+  $('flip').replaceChildren('신호가 바뀌려면 지수가 ', Object.assign(document.createElement('b'), { textContent: pct(d.toFlip) }),
+    on ? ' 아래로 떨어져야 해요.' : ' 올라야 해요.');
+  $('close').textContent = fmt.format(d.close);
+  $('high').textContent = fmt.format(d.high);
+  $('highDate').textContent = d.highDate;
+  $('floor').textContent = fmt.format(d.floor);
+  $('gap').textContent = pct(d.gap);
+  $('since').textContent = d.since;
+  const t = new Date(d.updated);
+  $('updated').textContent = '갱신 ' + t.toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+
+  const tb = $('changes'); tb.replaceChildren();
+  if (!d.changes.length) { const r = tb.insertRow(); const c = r.insertCell(); c.colSpan = 4; c.textContent = '최근 2년 동안 신호가 바뀐 적이 없어요.'; }
+  d.changes.forEach((x) => {
+    const r = tb.insertRow();
+    r.insertCell().textContent = x.date;
+    const s = r.insertCell(); s.textContent = x.state; s.className = x.state === '보유' ? 'on' : 'off';
+    r.insertCell().textContent = fmt.format(x.close);
+    r.insertCell().textContent = pct(x.gap);
+  });
+  drawChart(d.series);
+}
+
+function drawChart(series) {
+  const box = $('chart'); box.replaceChildren();
+  const rows = series.map(([date, close, high]) => ({ date, close, high, floor: high * 0.85 }));
+  const W = Math.max(300, box.clientWidth), H = Math.round(Math.min(320, Math.max(220, W * 0.55)));
+  const m = { t: 8, r: 8, b: 22, l: 48 };
+  const lo = Math.min(...rows.map((r) => Math.min(r.close, r.floor))) * 0.98, hi = Math.max(...rows.map((r) => r.high)) * 1.02;
+  const x = (i) => m.l + (i / (rows.length - 1)) * (W - m.l - m.r);
+  const y = (v) => m.t + (1 - (v - lo) / (hi - lo)) * (H - m.t - m.b);
+  const NS = 'http://www.w3.org/2000/svg';
+  const el = (tag, attrs) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); return e; };
+  const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': '최근 1년 나스닥100 종가와 1년 최고가, 보유 하한선, 현금 신호 구간' });
+  const step = (W - m.l - m.r) / (rows.length - 1);
+  rows.forEach((r, i) => { if (r.close < r.floor) svg.append(el('rect', { x: x(i) - step / 2, y: m.t, width: Math.max(step, 1), height: H - m.t - m.b, fill: 'var(--off)', opacity: 0.13 })); });
+  const span = hi - lo, tick = [1000, 2000, 2500, 5000].find((s) => span / s <= 6) || 10000;
+  for (let v = Math.ceil(lo / tick) * tick; v <= hi; v += tick) {
+    svg.append(el('line', { x1: m.l, x2: W - m.r, y1: y(v), y2: y(v), stroke: 'var(--line)' }));
+    const t = el('text', { x: m.l - 6, y: y(v) + 4, 'text-anchor': 'end' }); t.textContent = fmt.format(v); svg.append(t);
+  }
+  const months = new Set(); const every = W < 420 ? 3 : 2;
+  rows.forEach((r, i) => {
+    const mo = r.date.slice(0, 7);
+    if (!months.has(mo)) { months.add(mo); if (months.size % every === 1) {
+      const t = el('text', { x: x(i), y: H - 6, 'text-anchor': 'middle' }); t.textContent = r.date.slice(2, 7).replace('-', '.'); svg.append(t); } }
+  });
+  const path = (k, color, w, dash) => svg.append(el('path', { d: rows.map((r, i) => (i ? 'L' : 'M') + x(i).toFixed(1) + ',' + y(r[k]).toFixed(1)).join(''), fill: 'none', stroke: color, 'stroke-width': w, ...(dash ? { 'stroke-dasharray': dash } : {}) }));
+  path('high', 'var(--ref)', 1.5); path('floor', 'var(--off)', 1.5, '5 4'); path('close', 'var(--price)', 2);
+  const L = rows.length - 1; svg.append(el('circle', { cx: x(L), cy: y(rows[L].close), r: 4, fill: 'var(--price)' }));
+  const v = el('line', { y1: m.t, y2: H - m.b, stroke: 'var(--muted)', opacity: 0 }); svg.append(v);
+  const tip = document.createElement('div'); tip.className = 'tip'; tip.hidden = true;
+  const hit = el('rect', { x: m.l, y: m.t, width: W - m.l - m.r, height: H - m.t - m.b, fill: 'transparent' }); svg.append(hit);
+  const show = (ev) => {
+    const b = svg.getBoundingClientRect(); const px = (ev.clientX - b.left) * (W / b.width);
+    const i = Math.max(0, Math.min(L, Math.round((px - m.l) / step))); const r = rows[i];
+    v.setAttribute('x1', x(i)); v.setAttribute('x2', x(i)); v.setAttribute('opacity', 1);
+    tip.replaceChildren(...[`${r.date} · ${r.close >= r.floor ? '보유' : '현금'}`, `종가 ${fmt.format(Math.round(r.close))}`, `하한선 ${fmt.format(Math.round(r.floor))}`, `고점 대비 ${pct((r.close / r.high - 1) * 100)}`]
+      .map((s) => Object.assign(document.createElement('div'), { textContent: s })));
+    tip.hidden = false;
+    const left = (x(i) / W) * b.width; const tw = tip.offsetWidth;
+    tip.style.left = (left + 12 + tw > b.width ? left - tw - 12 : left + 12) + 'px';
+  };
+  hit.addEventListener('pointermove', show); hit.addEventListener('pointerdown', show);
+  hit.addEventListener('pointerleave', () => { tip.hidden = true; v.setAttribute('opacity', 0); });
+  box.append(svg, tip);
+}
+
+let data = null;
+fetch('data.json?t=' + Date.now(), { cache: 'no-store' })
+  .then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
+  .then((d) => { data = d; render(d); })
+  .catch(() => { $('updated').textContent = ''; $('state').textContent = '불러오지 못했어요'; $('state').className = 'state err'; $('flip').textContent = '인터넷 연결을 확인하고 다시 열어 주세요.'; });
+let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => data && drawChart(data.series), 150); });
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
+</body>
+</html>
